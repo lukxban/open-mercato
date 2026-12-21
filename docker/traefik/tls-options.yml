@@ -1,0 +1,31 @@
+# Dynamic TLS options for the bundled Traefik terminator.
+# Loaded by traefik.yml via the file provider.
+#
+# Traefik terminates TLS with the Go standard library. These curve names are
+# Traefik/Go identifiers — not application crypto.
+#
+# X25519MLKEM768 is the TLS 1.3 hybrid group (X25519 + ML-KEM-768).
+# Classical groups stay enabled because:
+#   - TLS 1.2 peers cannot negotiate hybrid KEX
+#   - older clients and some ACME TLS-ALPN-01 validators still offer only
+#     classical groups
+#   - customer custom-domain traffic includes mixed browsers and API clients
+#
+# Requiring hybrid-only (minVersion VersionTLS13 and PQ curves alone) would
+# refuse those peers. Do not drop the classical fallback until operators
+# confirm every client and the ACME challenge path support hybrid KEX.
+#
+# Traefik v3.8.1+ is required for the post-quantum curve names.
+
+tls:
+  options:
+    default:
+      minVersion: VersionTLS12
+      curvePreferences:
+        - X25519MLKEM768
+        - SecP256r1MLKEM768
+        - SecP384r1MLKEM1024
+        - X25519
+        - CurveP256
+        - CurveP384
+        - CurveP521

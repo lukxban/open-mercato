@@ -7,6 +7,10 @@
 # DOMAIN_CHECK_SECRET. Operators who prefer a file provider can mount
 # `dynamic.example.yml` instead — see docker/traefik/README.md.
 #
+# TLS key exchange for the bundled terminator lives in `tls-options.yml`
+# (hybrid X25519MLKEM768 plus classical fallback). Mount that file at
+# `/etc/traefik/tls-options.yml`.
+#
 # Required environment for the Traefik container:
 #   - ACME_EMAIL              contact email for Let's Encrypt
 #   - TRAEFIK_LOG_LEVEL       (optional) defaults to INFO
@@ -53,3 +57,6 @@ providers:
   docker:
     exposedByDefault: false
     network: ${TRAEFIK_DOCKER_NETWORK:-mercato-network-fullapp}
+  file:
+    filename: /etc/traefik/tls-options.yml
+    watch: true
