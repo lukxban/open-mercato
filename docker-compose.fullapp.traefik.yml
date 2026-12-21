@@ -27,7 +27,7 @@
 
 services:
   traefik:
-    image: traefik:v3.2
+    image: traefik:v3.8.3
     container_name: mercato-traefik-${DEPLOY_ENV:-local}
     restart: unless-stopped
     command:
@@ -42,6 +42,7 @@ services:
       # - "${TRAEFIK_DASHBOARD_PORT}:8080"
     volumes:
       - ./docker/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./docker/traefik/tls-options.yml:/etc/traefik/tls-options.yml:ro
       - traefik_acme:/letsencrypt
       - /var/run/docker.sock:/var/run/docker.sock:ro
     environment:

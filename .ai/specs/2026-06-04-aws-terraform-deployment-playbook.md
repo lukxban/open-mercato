@@ -427,7 +427,7 @@ resource "aws_security_group_rule" "aurora_from_app" {
 
 The ALB lives in the **public** subnets; app tasks live in the **private** subnets and are only reachable via the target group.
 
-- HTTPS listener on **443** uses the customer-supplied, already-validated `acm_certificate_arn` (input variable — the module creates **no** ACM resources).
+- HTTPS listener on **443** uses the customer-supplied, already-validated `acm_certificate_arn` (input variable — the module creates **no** ACM resources). The listener policy `ELBSecurityPolicy-TLS13-1-2-PQ-2025-09` offers TLS 1.3 hybrid groups including `X25519MLKEM768` and keeps TLS 1.2 plus classical groups for peers that still need them.
 - HTTP listener on **80** is a fixed **301 redirect to 443** (no forward action).
 - Target group: `target_type = "ip"` (Fargate awsvpc), port **3000**, protocol HTTP.
 - Health check path `/api/health` (HTTP 200), interval 30s, healthy/unhealthy thresholds tuned so a rolling deploy drains cleanly. App is stateless, so any healthy task can serve.
@@ -439,7 +439,7 @@ resource "aws_lb_listener" "https" {
   load_balancer_arn = aws_lb.this.arn
   port              = 443
   protocol          = "HTTPS"
-  ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
+  ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-PQ-2025-09"
   certificate_arn   = var.acm_certificate_arn
   default_action { type = "forward"  target_group_arn = aws_lb_target_group.app.arn }
 }

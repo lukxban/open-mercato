@@ -11,8 +11,9 @@ issues Let's Encrypt certificates on demand via TLS-ALPN-01.
 
 | File | Purpose |
 |------|---------|
-| `traefik.yml` | Static config: entrypoints (`web`/`websecure`), HTTP→HTTPS redirect, ACME resolver (Let's Encrypt + TLS-ALPN-01), Docker provider. |
-| `dynamic.example.yml` | Reference dynamic config for non-Docker deployments. Replace placeholders before mounting at `/etc/traefik/dynamic.yml`. |
+| `traefik.yml` | Static config: entrypoints (`web`/`websecure`), HTTP→HTTPS redirect, ACME resolver (Let's Encrypt + TLS-ALPN-01), Docker provider, and the file provider that loads `tls-options.yml`. |
+| `tls-options.yml` | Dynamic TLS options for the bundled terminator: hybrid `X25519MLKEM768` plus classical fallback. |
+| `dynamic.example.yml` | Reference dynamic config for non-Docker deployments. Replace placeholders before mounting at `/etc/traefik/dynamic.yml`. Includes the same TLS options. |
 
 The bundled Traefik service and the routers/services/middlewares it reads
 live in **`docker-compose.fullapp.traefik.yml`** — an **opt-in overlay**.
@@ -21,6 +22,53 @@ without Traefik so the stack runs cleanly behind an external reverse proxy
 (Dokploy, Caddy, nginx, Cloudflare Tunnel, ELB, …) without port or label
 conflicts. Skip the overlay when something upstream already terminates TLS
 and replicate the routers + ForwardAuth middleware in *that* proxy's config.
+
+## TLS hybrid key exchange
+
+The app image (`Dockerfile`) does **not** terminate TLS. The production
+runner listens on HTTP (`PORT` / `CONTAINER_PORT`, default 3000). Hybrid
+key exchange is a property of whichever process accepts public HTTPS.
+
+When this overlay is used, Traefik **is** that terminator. The overlay pins
+`traefik:v3.8.3` (post-quantum curve names landed in Traefik v3.8.1) and
+loads `tls-options.yml`, which offers:
+
+- TLS 1.3 hybrid groups, preferring `X25519MLKEM768`
+- classical fallback `X25519`, `CurveP256`, `CurveP384`, `CurveP521`
+- `minVersion: VersionTLS12`
+
+Classical fallback stays because TLS 1.2 peers, older clients, mixed
+customer-domain traffic, and some ACME TLS-ALPN-01 validators still offer
+only classical groups. Do not switch this file to hybrid-only until those
+peers are confirmed.
+
+Traefik v3.8.2+ logs a warning when a TLS option still allows classical
+fallback. That warning is expected with this compatibility policy.
+
+After pulling this change, recreate the Traefik container so it picks up
+the new image and `tls-options.yml`. Verify with OpenSSL 3.5 or later:
+
+```bash
+openssl s_client -connect YOUR_HOST:443 -servername YOUR_HOST -groups X25519MLKEM768 </dev/null 2>&1 | grep -E "Negotiated TLS1.3 group|Peer Temp Key|alert"
+openssl s_client -connect YOUR_HOST:443 -servername YOUR_HOST -groups X25519 </dev/null 2>&1 | grep -E "Negotiated TLS1.3 group|Peer Temp Key|alert"
+```
+
+The first command should report `X25519MLKEM768`. The second should still
+succeed with classical `X25519`.
+
+### Hosts that terminate TLS outside this overlay
+
+These paths are **not** configured by the app container:
+
+| Host | What the user must still do |
+|------|-----------------------------|
+| Railway (`mercato deploy railway`) | Railway's edge terminates HTTPS. Confirm the live hostname negotiates `X25519MLKEM768`; the Dockerfile cannot set edge groups. |
+| External reverse proxy (Dokploy, Caddy, nginx, Cloudflare, …) | Enable TLS 1.3 hybrid `X25519MLKEM768` on **that** proxy, keeping classical fallback for peers that need it. |
+| AWS ALB following the Terraform playbook | Use a PQ listener policy such as `ELBSecurityPolicy-TLS13-1-2-PQ-2025-09` on the live HTTPS listener. |
+
+Gmail Pub/Sub JWT (`RS256`), APNs (`ES256`), and WebAuthn/passkeys stay on
+their current peer-constrained algorithms. Those belong to the later
+signature (ML-DSA) phase, not this TLS KEX change.
 
 ## When to use the bundled Traefik
 
@@ -144,4 +192,7 @@ right values at start-up without surfacing them in the repository.
 
 For non-Docker deployments (Kubernetes, bare metal Traefik, etc.), use
 `dynamic.example.yml` as a starting point and inject secrets via your
-orchestrator's templating mechanism.
+orchestrator's templating mechanism. That example already includes the
+hybrid TLS options. When you replace the Docker provider with a single
+file provider, drop the `tls-options.yml` provider from `traefik.yml` so
+the two files do not both define `tls.options.default`.

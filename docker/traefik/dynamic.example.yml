@@ -72,3 +72,19 @@ http:
         servers:
           - url: "http://app:3000"
         passHostHeader: true
+
+# Same TLS options as docker/traefik/tls-options.yml. File-provider
+# deployments replace the Docker provider, so they must carry this block
+# themselves. Requires Traefik v3.8.1+ for the post-quantum curve names.
+tls:
+  options:
+    default:
+      minVersion: VersionTLS12
+      curvePreferences:
+        - X25519MLKEM768
+        - SecP256r1MLKEM768
+        - SecP384r1MLKEM1024
+        - X25519
+        - CurveP256
+        - CurveP384
+        - CurveP521

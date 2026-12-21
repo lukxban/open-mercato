@@ -698,7 +698,7 @@ When deploying to production environments, consider these recommendations:
 **Infrastructure:**
 - Use managed database services (AWS RDS, Google Cloud SQL, Azure Database) instead of containerized PostgreSQL for production workloads
 - Consider managed Redis (AWS ElastiCache, Redis Cloud) for better reliability
-- Set up a reverse proxy (nginx, Traefik) with SSL/TLS termination
+- Set up a reverse proxy (nginx, Traefik) with SSL/TLS termination. The app container speaks HTTP only; enable TLS 1.3 hybrid key exchange `X25519MLKEM768` on the terminator, and keep classical fallback for peers that still need it. The bundled Traefik overlay does this in `docker/traefik/tls-options.yml`.
 - Use Docker Swarm or Kubernetes for orchestration and scaling
 - Configure resource limits for containers (CPU, memory)
 
